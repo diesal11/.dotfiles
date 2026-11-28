@@ -1,12 +1,9 @@
 #
-# First time setup script for MacOS
+# macOS system defaults. Sourced by bootstrap.sh after helpers.sh, which
+# provides dock_item and the plan-mode shadows.
 #
 
-source ./functions/macos.zsh
-
-enable_sudo_touchid
-
-echo "[macos] Setting sensible defaults"
+say macos "setting defaults"
 
 # Remove unused apps
 # sudo rm -rf /Applications/GarageBand.app
@@ -38,7 +35,7 @@ defaults write NSGlobalDomain PMPrintingExpandedStateForPrint2 -bool true
 # defaults write NSGlobalDomain NSDocumentSaveNewDocumentsToCloud -bool false
 
 # Automatically quit printer app once the print jobs complete
-defaults write com.appleo.print.PrintingPrefs "Quit When Finished" -bool true
+defaults write com.apple.print.PrintingPrefs "Quit When Finished" -bool true
 
 # Disable the “Are you sure you want to open this application?” dialog
 # defaults write com.apple.LaunchServices LSQuarantine -bool false
@@ -239,14 +236,13 @@ defaults write com.apple.dock persistent-apps -array \
     "$(dock_item /System/Applications/Messages.app/)" \
     "$(dock_item /Applications/Slack.app/)" \
     "$(dock_item /Applications/Spotify.app/)" \
-    "$(dock_item /Applications/iTerm.app/)" \
     "$(dock_item /Applications/Visual\ Studio\ Code.app/)"
 
 # Add Applications, Downloads & Screenshots
 defaults write com.apple.dock persistent-others -array \
     "$(dock_item /Applications/)" \
-    "$(dock_item /Users/dyl/Downloads/)" \
-    "$(dock_item /Users/dyl/Pictures/Screenshots/)"
+    "$(dock_item $HOME/Downloads/)" \
+    "$(dock_item $HOME/Pictures/Screenshots/)"
 
 # Set menu bar clock to "EEE d MMM HH:mm:ss"
 # defaults write com.apple.menuextra.clock "DateFormat" -string "\"EEE d MMM HH:mm:ss\""
@@ -370,4 +366,4 @@ for app in "Activity Monitor" \
     "iCal"; do
     killall "${app}" &> /dev/null
 done
-echo "Done. Note that some of these changes require a logout/restart to take effect."
+say macos "done; some changes need a logout or restart"

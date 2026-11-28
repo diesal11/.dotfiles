@@ -1,55 +1,38 @@
-# Taps
-tap 'homebrew/bundle'
-tap 'aws/tap'
-tap 'saulpw/vd'
+# Packages with no topic of their own. Each topic's Brewfile lists the
+# packages that topic needs; ./install bundles them all together.
 
-cask "alt-tab" # Windows style CMD+Tab previews
-cask "appcleaner"
-cask "coconutbattery"
-cask "discord"
-cask "iina"
-cask "insomnia"
-# cask "iterm2"
-cask "maccy"
-cask "usr-sse2-rdm"
-cask "rectangle" # Window Manager
-cask "secretive" # Use TouchID to guard SSH Keys
-cask "spotify"
-cask "ticktick"
-cask "visual-studio-code"
+if OS.mac?
+  cask "alt-tab" # Windows style CMD+Tab previews
+  cask "appcleaner"
+  cask "coconutbattery"
+  cask "discord"
+  cask "iina"
+  cask "insomnia"
+  cask "maccy"
+  cask "usr-sse2-rdm"
+  cask "rectangle" # Window Manager
+  cask "spotify"
+  cask "ticktick"
+  cask "visual-studio-code"
 
-# Quicklook Extensions
-cask 'qlmarkdown'
-cask 'quicklook-json'
+  # Quicklook Extensions
+  cask "qlmarkdown"
+  cask "quicklook-json"
+end
 
-# Basic terminal stuff
-brew "coreutils" # The MacOS built in ones are shit
-brew "starship"
-brew "zsh" # Zsh comes installed but is slightly out of date
-brew "zsh-autosuggestions"
-
-# Terminal window management
-brew "tmux"
+brew "coreutils" # GNU coreutils; homebrew/path.zsh puts them first on macOS
 
 # Tooling
-brew "awscli"
 brew "bat" # Cat with wings!
 brew "cmake"
-brew "ffmpeg"
-brew "fzf" # Fuzzy finder for terminal
-brew "git"
-brew "git-delta" # Superior diffing tool, used for Git
-brew "git-interactive-rebase-tool"
+brew "ffmpeg" # used by the createmp3 function
 brew "httpie"
 brew "htop"
 brew "imagemagick"
 brew "jq"
 brew "libomp"
-brew "lsd" # Better LS alternative
-brew "neovim"
 brew "rsync"
-brew "the_silver_searcher" # Ag for Zsh
+brew "the_silver_searcher" # Ag
 brew "tree"
-brew "uv"
 brew "visidata"
 brew "wget"

@@ -1,0 +1,92 @@
+#!/usr/bin/env zsh
+#
+# Smoke test for the dotfiles, run against a throwaway HOME:
+#   1. ./install --plan succeeds and creates no links
+#   2. the links phase creates every declared link, and re-running is silent
+#   3. conflicts: a real file is overwritten, a non-empty directory is reported
+#   4. an interactive shell starts with no errors
+#   5. warns if an installer has appended lines to zsh/.zshrc
+#
+# Usage: scripts/smoke-test
+
+emulate -R zsh
+setopt no_unset pipe_fail
+
+DOTFILES=${0:A:h:h}
+TEST_HOME=$(mktemp -d)
+trap 'rm -rf -- "${TEST_HOME:?}"' EXIT
+
+failures=0
+pass() { print -P -- "%F{green}ok%f   $*" }
+fail() { print -P -- "%F{red}FAIL%f $*"; (( failures++ )) }
+note() { print -P -- "%F{yellow}warn%f $*" }
+
+install() { HOME=$TEST_HOME $DOTFILES/install "$@" }
+
+# Every link declared by every topic, as "topic src dst" triples.
+declared=()
+for file in $DOTFILES/*/links(N); do
+    while read -r src dst rest; do
+        [[ -z $src || $src == \#* ]] && continue
+        declared+=(${file:h:t} $src $dst)
+    done < $file
+done
+
+# 1. Plan mode
+if out=$(install --plan 2>&1); then
+    pass "plan mode exits cleanly"
+else
+    fail "plan mode exited $?"; print -r -- $out
+fi
+made=($TEST_HOME/**/*(@DN))
+(( $#made )) && fail "plan mode created links: ${made#$TEST_HOME/}" || pass "plan mode created no links"
+
+# 2. Links
+install --only links > /dev/null 2>&1 && pass "links phase exits cleanly" || fail "links phase failed"
+for topic src dst in $declared; do
+    from=$DOTFILES/$topic; [[ $src == . ]] || from+=/$src
+    to=$TEST_HOME/$dst
+    [[ -L $to && ${to:A} == ${from:A} ]] || fail "~/$dst is not linked to $topic/$src"
+done
+pass "all $(( $#declared / 3 )) declared links checked"
+
+out=$(install --only links 2>&1)
+[[ -z $out ]] && pass "re-running links changes nothing" || fail "re-running links printed: $out"
+
+# 3. Conflicts. Remove the link first so the write can't reach the repo.
+zshrc_before=$(<$DOTFILES/zsh/.zshrc)
+rm -f -- $TEST_HOME/.zshrc
+print junk > $TEST_HOME/.zshrc
+install --only links zsh > /dev/null 2>&1
+[[ -L $TEST_HOME/.zshrc ]] && pass "real file is overwritten with a link" || fail "~/.zshrc was not relinked"
+[[ $(<$DOTFILES/zsh/.zshrc) == $zshrc_before ]] || fail "repo zsh/.zshrc changed during the test"
+
+rm -f -- $TEST_HOME/.config/nvim
+mkdir -p $TEST_HOME/.config/nvim && touch $TEST_HOME/.config/nvim/keep
+if install --only links nvim > /dev/null 2>&1; then
+    fail "non-empty directory was not reported"
+else
+    [[ -e $TEST_HOME/.config/nvim/keep ]] && pass "non-empty directory is left alone and reported" ||
+        fail "non-empty directory was removed"
+fi
+rm -rf -- $TEST_HOME/.config/nvim
+install --only links nvim > /dev/null 2>&1
+
+# 4. Shell start. Plugins and most tools aren't installed in TEST_HOME, so
+# this also checks that missing ones are skipped quietly. A group-writable
+# completion dir (as Homebrew on Linux has) must not make compinit abort.
+mkdir -p $TEST_HOME/.local/share/zsh/site-functions
+chmod g+w $TEST_HOME/.local/share/zsh/site-functions
+err=$(HOME=$TEST_HOME zsh -i -c 'whence -w createmp3 > /dev/null || print -u2 "functions not autoloaded"' 2>&1 > /dev/null |
+    grep -v "can't change option: zle")
+[[ -z $err ]] && pass "interactive shell starts with no errors" || fail "shell start printed:\n$err"
+
+# 5. Installer-appended lines
+tail_lines=$(sed -n '/^# end of loader$/,$p' $DOTFILES/zsh/.zshrc | sed 1d | grep -v '^[[:space:]]*$')
+[[ -z $tail_lines ]] || note "zsh/.zshrc has lines after the loader; move them into a topic:\n$tail_lines"
+
+if (( failures )); then
+    print -P -- "\n%F{red}$failures failure(s)%f"
+    exit 1
+fi
+print -P -- "\n%F{green}all passed%f"

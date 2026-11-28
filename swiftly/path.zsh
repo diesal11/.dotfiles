@@ -1,1 +1,1 @@
-. "$HOME/.swiftly/env.sh"
+[[ -r $HOME/.swiftly/env.sh ]] && . "$HOME/.swiftly/env.sh"

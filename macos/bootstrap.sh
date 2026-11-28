@@ -1,17 +1,11 @@
-if test ! "$(uname)" = "Darwin"
-  then
-  exit 0
-fi
+# macOS setup: Touch ID for sudo, then system defaults and the Dock.
+# Sourced by ./install's bootstrap phase from inside macos/.
+[[ $DOTFILES_OS == darwin ]] || return 0
 
-# The Brewfile handles Homebrew-based app and library installs, but there may
-# still be updates and installables in the Mac App Store. There's a nifty
-# command line interface to it that we can use to just install everything, so
-# yeah, let's do that.
+source ./helpers.sh
 
-echo "› sudo softwareupdate -i -a"
-# sudo softwareupdate -i -a
-# softwareupdate --install-rosetta
+# Not automated: `sudo softwareupdate -i -a`, `softwareupdate --install-rosetta`
+# and `xcode-select --install` are left to run by hand.
 
-# xcode-select --install
-
-source ./macos/defaults.sh
+enable_sudo_touchid
+source ./defaults.sh

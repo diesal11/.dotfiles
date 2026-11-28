@@ -1,0 +1,3 @@
+if OS.mac?
+  cask "secretive" # SSH keys guarded by Touch ID; ssh/auth-sock.zsh
+end

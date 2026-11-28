@@ -1,0 +1,2 @@
+# Create atomic design folders in the current directory.
+mkdir -p atoms molecules organisms templates pages

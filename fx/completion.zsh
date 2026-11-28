@@ -1,1 +1,1 @@
-source <(fx --comp zsh)
+(( $+commands[fx] )) && source <(fx --comp zsh)

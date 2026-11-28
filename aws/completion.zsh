@@ -1,2 +1,2 @@
-# AWS CLI AutoComplete
-complete -C '/opt/homebrew/bin/aws_completer' aws
+# AWS CLI completion
+(( $+commands[aws_completer] )) && complete -C aws_completer aws

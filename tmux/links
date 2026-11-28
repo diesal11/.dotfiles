@@ -1,0 +1,3 @@
+.tmux.conf .tmux.conf
+# bindings.conf and nightfox.conf are sourced from here
+. .config/tmux

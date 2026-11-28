@@ -1,0 +1,211 @@
+#!/usr/bin/env zsh
+#
+# Dotfiles runner. Applies every topic (a top-level folder) in phases.
+#
+#   ./install [--plan] [--only <phase>] [topic...]
+#
+# See GLOSSARY.md for Topic, Phase and Plan mode.
+
+emulate -R zsh
+setopt extended_glob no_unset pipe_fail
+
+export DOTFILES=${0:A:h}
+
+case $OSTYPE in
+    darwin*) export DOTFILES_OS=darwin ;;
+    linux*)  export DOTFILES_OS=linux ;;
+    *) print -u2 "Unsupported OS: $OSTYPE"; exit 1 ;;
+esac
+
+export DOTFILES_PLAN=0
+PHASES=(brew install links bootstrap)
+only=""
+topics=()
+
+usage() {
+    print "Usage: ./install [--plan] [--only <phase>] [topic...]"
+    print ""
+    print "  -p, --plan          Show what would change; change nothing"
+    print "  -o, --only <phase>  Run one phase: ${(j:, :)PHASES}"
+    print "  topic...            Limit to these topics (default: all)"
+}
+
+while (( $# )); do
+    case $1 in
+        -h|--help) usage; exit 0 ;;
+        -p|--plan) DOTFILES_PLAN=1 ;;
+        -o|--only)
+            (( $# > 1 )) || { usage >&2; exit 2 }
+            only=$2; shift
+            (( ${PHASES[(Ie)$only]} )) || { print -u2 "Unknown phase: $only"; exit 2 } ;;
+        -*) print -u2 "Unknown option: $1"; usage >&2; exit 2 ;;
+        *) topics+=($1) ;;
+    esac
+    shift
+done
+
+all_topics=($DOTFILES/*(/N:t))
+if (( ! $#topics )); then
+    topics=($all_topics)
+else
+    for t in $topics; do
+        (( ${all_topics[(Ie)$t]} )) || { print -u2 "Unknown topic: $t"; exit 2 }
+    done
+fi
+
+failures=0
+
+say()  { print -P -- "%F{blue}[$1]%f ${(j: :)@[2,-1]}" }
+warn() { print -P -- "%F{red}[$1]%f ${(j: :)@[2,-1]}" >&2; (( failures++ )) }
+
+# --- helpers for topic scripts -----------------------------------------------
+#
+# Topic scripts (install.sh, bootstrap.sh) are sourced by zsh in a subshell,
+# from inside their topic folder, with these available:
+#   $DOTFILES $DOTFILES_OS $DOTFILES_PLAN $TOPIC
+#   say <topic> <message...>
+#   run <command...>   runs the command, or prints it in plan mode
+#   plan               true in plan mode
+# A script that doesn't apply (wrong OS, already done) should `return 0`.
+# In plan mode a script must not change anything.
+
+plan() { (( DOTFILES_PLAN )) }
+
+run() {
+    if plan; then
+        say ${TOPIC:-install} "would run: ${(j: :)${(q-)@}}"
+    else
+        "$@"
+    fi
+}
+
+source_topic() {
+    local topic=$1 name=$2
+    [[ -f $DOTFILES/$topic/$name ]] || return 0
+    (
+        emulate -R zsh
+        TOPIC=$topic
+        cd $DOTFILES/$topic && source ./$name
+    ) || warn $topic "$name failed (exit $?)"
+}
+
+# --- brew phase --------------------------------------------------------------
+#
+# Installs Homebrew if missing (homebrew/install.sh), then installs every
+# selected topic's Brewfile in one `brew bundle` run.
+
+brew_env() {
+    local b
+    for b in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+        if [[ -x $b ]]; then
+            eval "$($b shellenv)"
+            return 0
+        fi
+    done
+    return 1
+}
+
+phase_brew() {
+    local files=($DOTFILES/${^topics}/Brewfile(N))
+
+    brew_env || source_topic homebrew install.sh
+    if ! brew_env; then
+        plan && say homebrew "would bundle ${#files} Brewfile(s)"
+        plan || warn homebrew "brew not found after install"
+        return
+    fi
+
+    (( $#files )) || return 0
+    if plan; then
+        say homebrew "checking ${#files} Brewfile(s)"
+        cat $files | HOMEBREW_NO_AUTO_UPDATE=1 brew bundle check --file=- --verbose --no-upgrade || true
+    else
+        cat $files | brew bundle install --file=- || warn homebrew "brew bundle failed"
+    fi
+}
+
+# --- install phase -----------------------------------------------------------
+
+phase_install() {
+    local topic
+    for topic in ${topics:#homebrew}; do
+        source_topic $topic install.sh
+    done
+}
+
+# --- bootstrap phase ---------------------------------------------------------
+
+phase_bootstrap() {
+    local topic
+    for topic in $topics; do
+        source_topic $topic bootstrap.sh
+    done
+}
+
+# --- links phase -------------------------------------------------------------
+#
+# Each topic may have a `links` file. One link per line:
+#     <path in topic> <path under $HOME>
+# `.` as the source links the whole topic folder. `#` starts a comment.
+#
+# A real file or wrong link at the target is overwritten (no backup).
+# A non-empty real directory is left alone and reported.
+
+link_one() {
+    local topic=$1 src=$2 dst=$3
+    local from=$DOTFILES/$topic
+    [[ $src == . ]] || from+=/$src
+    local to=$HOME/$dst
+
+    if [[ ! -e $from ]]; then
+        warn $topic "missing source: $from"
+        return
+    fi
+    if [[ -L $to && ${to:A} == ${from:A} ]]; then
+        return  # already correct
+    fi
+    if [[ -d $to && ! -L $to ]]; then
+        local contents=($to/*(DN[1]))
+        if (( $#contents )); then
+            warn $topic "not linking ~/$dst: it's a non-empty directory"
+            return
+        fi
+    fi
+
+    local verb="link"
+    [[ -e $to || -L $to ]] && verb="overwrite"
+    if (( DOTFILES_PLAN )); then
+        say $topic "would $verb ~/$dst -> ${from#$DOTFILES/}"
+        return
+    fi
+    [[ -d $to && ! -L $to ]] && rmdir $to
+    mkdir -p ${to:h} && ln -sfn $from $to && say $topic "$verb ~/$dst"
+}
+
+phase_links() {
+    local topic file src dst rest
+    for topic in $topics; do
+        file=$DOTFILES/$topic/links
+        [[ -f $file ]] || continue
+        while read -r src dst rest; do
+            [[ -z $src || $src == \#* ]] && continue
+            if [[ -z $dst || -n $rest ]]; then
+                warn $topic "bad line in links: $src $dst $rest"
+                continue
+            fi
+            link_one $topic $src $dst
+        done < $file
+    done
+}
+
+# --- main --------------------------------------------------------------------
+
+for phase in $PHASES; do
+    [[ -n $only && $only != $phase ]] && continue
+    phase_$phase
+done
+
+if (( failures )); then
+    print -u2 "$failures problem(s) reported"
+    exit 1
+fi
