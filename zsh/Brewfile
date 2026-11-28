@@ -1,0 +1,4 @@
+brew "zsh" # Newer than the one macOS ships
+brew "zsh-autosuggestions" # loaded by zsh/plugins.zsh
+brew "fzf" # fuzzy finder, also used by fzf-tab
+brew "lsd" # `ls` alias

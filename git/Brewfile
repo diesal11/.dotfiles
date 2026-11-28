@@ -1,0 +1,5 @@
+brew "git"
+brew "gh" # credential helper in .gitconfig
+brew "git-delta" # pager in .gitconfig
+brew "git-interactive-rebase-tool" # sequence.editor in .gitconfig
+brew "git-lfs" # git/install.sh
