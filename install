@@ -1,0 +1,127 @@
+#!/usr/bin/env zsh
+#
+# Dotfiles runner. Applies every topic (a top-level folder) in phases.
+#
+#   ./install [--plan] [--only <phase>] [topic...]
+#
+# See GLOSSARY.md for Topic, Phase and Plan mode.
+
+emulate -R zsh
+setopt extended_glob no_unset pipe_fail
+
+export DOTFILES=${0:A:h}
+
+case $OSTYPE in
+    darwin*) export DOTFILES_OS=darwin ;;
+    linux*)  export DOTFILES_OS=linux ;;
+    *) print -u2 "Unsupported OS: $OSTYPE"; exit 1 ;;
+esac
+
+export DOTFILES_PLAN=0
+PHASES=(links)
+only=""
+topics=()
+
+usage() {
+    print "Usage: ./install [--plan] [--only <phase>] [topic...]"
+    print ""
+    print "  -p, --plan          Show what would change; change nothing"
+    print "  -o, --only <phase>  Run one phase: ${(j:, :)PHASES}"
+    print "  topic...            Limit to these topics (default: all)"
+}
+
+while (( $# )); do
+    case $1 in
+        -h|--help) usage; exit 0 ;;
+        -p|--plan) DOTFILES_PLAN=1 ;;
+        -o|--only)
+            (( $# > 1 )) || { usage >&2; exit 2 }
+            only=$2; shift
+            (( ${PHASES[(Ie)$only]} )) || { print -u2 "Unknown phase: $only"; exit 2 } ;;
+        -*) print -u2 "Unknown option: $1"; usage >&2; exit 2 ;;
+        *) topics+=($1) ;;
+    esac
+    shift
+done
+
+all_topics=($DOTFILES/*(/N:t))
+if (( ! $#topics )); then
+    topics=($all_topics)
+else
+    for t in $topics; do
+        (( ${all_topics[(Ie)$t]} )) || { print -u2 "Unknown topic: $t"; exit 2 }
+    done
+fi
+
+failures=0
+
+say()  { print -P -- "%F{blue}[$1]%f ${(j: :)@[2,-1]}" }
+warn() { print -P -- "%F{red}[$1]%f ${(j: :)@[2,-1]}" >&2; (( failures++ )) }
+
+# --- links phase -------------------------------------------------------------
+#
+# Each topic may have a `links` file. One link per line:
+#     <path in topic> <path under $HOME>
+# `.` as the source links the whole topic folder. `#` starts a comment.
+#
+# A real file or wrong link at the target is overwritten (no backup).
+# A non-empty real directory is left alone and reported.
+
+link_one() {
+    local topic=$1 src=$2 dst=$3
+    local from=$DOTFILES/$topic
+    [[ $src == . ]] || from+=/$src
+    local to=$HOME/$dst
+
+    if [[ ! -e $from ]]; then
+        warn $topic "missing source: $from"
+        return
+    fi
+    if [[ -L $to && ${to:A} == ${from:A} ]]; then
+        return  # already correct
+    fi
+    if [[ -d $to && ! -L $to ]]; then
+        local contents=($to/*(DN[1]))
+        if (( $#contents )); then
+            warn $topic "not linking ~/$dst: it's a non-empty directory"
+            return
+        fi
+    fi
+
+    local verb="link"
+    [[ -e $to || -L $to ]] && verb="overwrite"
+    if (( DOTFILES_PLAN )); then
+        say $topic "would $verb ~/$dst -> ${from#$DOTFILES/}"
+        return
+    fi
+    [[ -d $to && ! -L $to ]] && rmdir $to
+    mkdir -p ${to:h} && ln -sfn $from $to && say $topic "$verb ~/$dst"
+}
+
+phase_links() {
+    local topic file src dst rest
+    for topic in $topics; do
+        file=$DOTFILES/$topic/links
+        [[ -f $file ]] || continue
+        while read -r src dst rest; do
+            [[ -z $src || $src == \#* ]] && continue
+            if [[ -z $dst || -n $rest ]]; then
+                warn $topic "bad line in links: $src $dst $rest"
+                continue
+            fi
+            link_one $topic $src $dst
+        done < $file
+    done
+}
+
+# --- main --------------------------------------------------------------------
+
+for phase in $PHASES; do
+    [[ -n $only && $only != $phase ]] && continue
+    phase_$phase
+done
+
+if (( failures )); then
+    print -u2 "$failures problem(s) reported"
+    exit 1
+fi

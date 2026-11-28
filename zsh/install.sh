@@ -7,17 +7,6 @@ if [[ ! $SHELL == *zsh ]]; then
     chsh -s $(which zsh)
 fi
 
-echo "[zsh] Create root symlinks"
-# ln -is $DOTFILES_DIR/.config $HOME/chmod
-ln -is $DOTFILES_DIR/zsh/.zshrc $HOME/.zshrc
-ln -is $DOTFILES_DIR/git/.gitconfig $HOME/.gitconfig
-ln -is $DOTFILES_DIR/git/.gitignore $HOME/.gitignore
-
-ln -is $DOTFILES_DIR/nvim/ $HOME/.config/
-ln -is $DOTFILES_DIR/starship/starship.toml $HOME/.config/starship.toml
-
-ln -is $DOTFILES_DIR/tmux/.tmux.conf $HOME/.tmux.conf
-ln -is $DOTFILES_DIR/tmux/ $HOME/.config/
 
 # Install zsh plugins
 
