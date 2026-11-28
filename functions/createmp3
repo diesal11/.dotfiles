@@ -1,0 +1,4 @@
+# Convert an audio file to a 320k MP3 alongside it.
+local filename_orig=$(basename $1)
+local filename="${filename_orig%.*}"
+ffmpeg -i $filename_orig -codec:a libmp3lame -b:a 320k "$filename.mp3"

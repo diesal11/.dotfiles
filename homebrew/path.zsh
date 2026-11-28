@@ -1,12 +1,19 @@
 export HOMEBREW_NO_ANALYTICS=1
-export PATH="/opt/homebrew/bin:$PATH"
-export PATH="/opt/homebrew/sbin:$PATH"
 
-# Use GNU coreutils over BSD/MacOS provided
-export PATH="$(brew --prefix)/opt/coreutils/libexec/gnubin:$PATH"
+# Puts brew on PATH and sets HOMEBREW_PREFIX and its site-functions on fpath.
+for brew_bin in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+    if [[ -x $brew_bin ]]; then
+        eval "$($brew_bin shellenv)"
+        break
+    fi
+done
+unset brew_bin
 
-export LDFLAGS="-L/opt/homebrew/lib"
-export CPPFLAGS="-I/opt/homebrew/include"
-export LIBRARY_PATH="$LIBRARY_PATH:$(brew --prefix)/lib"
+if [[ -n ${HOMEBREW_PREFIX:-} ]]; then
+    # Use GNU coreutils over the BSD ones macOS ships
+    [[ $OSTYPE == darwin* ]] && export PATH="$HOMEBREW_PREFIX/opt/coreutils/libexec/gnubin:$PATH"
 
-source $(brew --prefix)/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+    export LDFLAGS="-L$HOMEBREW_PREFIX/lib"
+    export CPPFLAGS="-I$HOMEBREW_PREFIX/include"
+    export LIBRARY_PATH="${LIBRARY_PATH:+$LIBRARY_PATH:}$HOMEBREW_PREFIX/lib"
+fi

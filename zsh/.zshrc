@@ -1,42 +1,36 @@
-# Some shortcuts
-export DOTFILES="${HOME}/.dotfiles"
+# Shell loader. The only place that decides what loads and when.
+#
+# Loads .zsh files from top-level topic folders in three passes:
+#   1. */path.zsh          PATH, env vars, fpath
+#   2. every other *.zsh   config, aliases, plugins
+#   3. compinit, then */completion.zsh
+# Functions live one per file in functions/ and are autoloaded.
+#
+# Keep this file to the loader only. If an installer appends lines below,
+# move them into a topic's path.zsh or completion.zsh.
 
-# all of our zsh files (don't include bootstrap completion or path.zsh)
-typeset -U config_files
-config_files=($DOTFILES/**/*.zsh)
+export DOTFILES=${${(%):-%x}:A:h:h}
 
-# Load the path files
-for file in ${(M)config_files:#*/path.zsh}
-do
-  source $file
-done
+typeset -U config_files fpath
+config_files=($DOTFILES/*/*.zsh(N))
 
-# load everything but the path and completion files
-for file in ${${config_files:#*/path.zsh}:#*/completion.zsh}
-do
+for file in ${(M)config_files:#*/path.zsh}; do
     source $file
 done
 
-# initialize autocomplete here, otherwise functions won't be loaded
-autoload bashcompinit && bashcompinit
-autoload -Uz compinit && compinit
+fpath=($DOTFILES/functions $fpath)
+autoload -Uz $DOTFILES/functions/*(N.:t)
 
-# load every completion after autocomplete loads
-for file in ${(M)config_files:#*/completion.zsh}
-do
-  source $file
+for file in ${${config_files:#*/path.zsh}:#*/completion.zsh}; do
+    source $file
 done
 
-# bun completions
-[ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
+autoload -Uz compinit && compinit
+autoload -Uz bashcompinit && bashcompinit
 
-# opencode
-export PATH=$HOME/.opencode/bin:$PATH
+for file in ${(M)config_files:#*/completion.zsh}; do
+    source $file
+done
 
-# Added by LM Studio CLI (lms)
-export PATH="$PATH:$HOME/.lmstudio/bin"
-# End of LM Studio CLI section
-
-
-# sentry
-fpath=("$HOME/.local/share/zsh/site-functions" $fpath); if [[ -o interactive ]]; then if ! (( $+functions[compdef] )); then autoload -Uz compinit; compinit; fi; autoload -Uz _sentry; compdef _sentry sentry; fi
+unset file config_files
+# end of loader
