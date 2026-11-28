@@ -4,37 +4,36 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Personal macOS dotfiles, expected to live at `~/.dotfiles` (`zsh/.zshrc` hardcodes `DOTFILES="${HOME}/.dotfiles"`). Organised by "topic" directories (`aws/`, `bun/`, `nvm/`, `tmux/`, `nvim/`, ...), one per tool. There is no build or test suite; changes are verified by opening a new shell (`exec zsh`) or re-running the relevant install script.
+Personal dotfiles for macOS and Linux (Linux support is deliberate: see `docs/adr/0001-keep-linux-support.md`). Organised by **topic**: each top-level folder is one tool or concern. Terms like Topic, Runner, Phase, Linker, Plan mode and Shell loader are defined in `GLOSSARY.md`; use them.
 
 ## Commands
 
-Run from the repo root (install scripts default `DOTFILES_DIR` to `$PWD`):
+- `./install --plan`: show what would change, change nothing. Run this before and after editing tooling.
+- `./install`: apply every topic. `./install <topic>...` limits to topics; `--only <phase>` runs one of `brew`, `install`, `links`, `bootstrap`.
+- `scripts/smoke-test`: checks plan mode, links, conflicts and a clean interactive shell start against a throwaway `HOME`. CI (`.github/workflows/smoke-test.yml`) runs it on macOS and Ubuntu.
+- `exec zsh`: reload after changing shell files.
 
-- `make install` — runs git, homebrew, nvm, tmux, and zsh installers in that order
-- `make install-<topic>` — run one topic's `install.sh` (git, nvm, homebrew, tmux, zsh, swiftly)
-- `zsh scripts/run-bootstrap.sh` — runs every `*/bootstrap.sh` (currently only `macos/bootstrap.sh`, which applies `macos/defaults.sh`)
-- `brew bundle install --file homebrew/Brewfile` — sync Homebrew packages
+## How it fits together
 
-## How shell loading works
+`./install` is the only entry point. It finds topics by folder and acts on fixed file names in each (`Brewfile`, `install.sh`, `links`, `bootstrap.sh`), in phase order: brew, then install, then links, then bootstrap. Never add a central list of topics.
 
-`zsh/.zshrc` globs every `$DOTFILES/**/*.zsh` and sources them in three passes:
+Topic scripts (`install.sh`, `bootstrap.sh`) are **sourced** by zsh in a subshell from inside their folder, not executed, so shebangs and executable bits don't matter. They get `$DOTFILES`, `$DOTFILES_OS`, `$TOPIC` and the helpers `say`, `run` (prints instead of running in plan mode) and `plan`. Rules for them:
+- Must be idempotent and must change nothing when `plan` is true. Wrap side effects in `run`, or check `plan` and `return 0` for things `run` can't express (e.g. `curl | bash`).
+- `return 0` (not `exit`) when the topic doesn't apply or is already done.
+- Don't let installers edit shell profiles (e.g. `PROFILE=/dev/null`, `--no-modify-profile`); load tools from the topic's `path.zsh` instead.
 
-1. all `*/path.zsh` files (PATH / env setup)
-2. every other `*.zsh` file (aliases, config, plugins, functions)
-3. `compinit` runs, then all `*/completion.zsh` files
+`macos/bootstrap.sh` sources `macos/helpers.sh`, which in plan mode shadows `defaults`, `sudo`, `killall` etc. so `defaults.sh` only prints. Add any new system-changing command used there to that shadow list.
 
-So adding a new tool means creating `<topic>/path.zsh` and/or `<topic>/completion.zsh` — no registration needed. Any `.zsh` file anywhere in the repo is auto-sourced, so don't drop scratch `.zsh` files in the tree. `zsh/config.zsh` also autoloads everything in `functions/` as zsh functions.
+The shell loader (`zsh/.zshrc`) sources `$DOTFILES/*/*.zsh` from top-level topics only: `path.zsh` first, other `*.zsh` next, then `compinit`/`bashcompinit` and `completion.zsh` last. `functions/` holds one autoloaded function per file with no extension. Any `.zsh` file in a topic loads at every shell start, so helper scripts that shouldn't load use `.sh`. Shell files must not error when their tool isn't installed: guard with `(( $+commands[x] ))` or `[[ -r file ]]`.
 
-## Symlinks
+Installers sometimes append lines to the end of `zsh/.zshrc`. Move them into a topic's `path.zsh` or `completion.zsh`; the smoke test warns about them.
 
-Despite the README mentioning `*.symlink` files, symlinking is actually hardcoded in `zsh/install.sh` (`ln -is` into `$HOME` / `~/.config` for `.zshrc`, `.gitconfig`, `.gitignore`, `nvim/`, `starship.toml`, `.tmux.conf`, `tmux/`). Add new links there. That script also clones the zsh plugins F-Sy-H (`~/.f-sy-h`) and fzf-tab (`~/.fzf-tab`).
+## Links and Brewfiles
 
-## Neovim
+Each topic's `links` file has `<path in topic> <path under $HOME>` per line (`.` links the whole folder). Existing files at the target are overwritten without backup; a non-empty directory is reported and skipped. Because targets are symlinks into the repo, writing to `~/.zshrc` etc. edits the repo file.
 
-`nvim/init.lua` bootstraps lazy.nvim and imports specs from `nvim/lua/plugins/*.lua`; core settings and keymaps live in `nvim/lua/user/`. `nvim/lazy-lock.json` is gitignored.
-
-Use `$HOME`, not a literal home path. Tool installers (bun, opencode, LM Studio, sentry) append absolute paths to the tail of `zsh/.zshrc`, so check there after installing something.
+Each topic's `Brewfile` lists what that topic needs; `homebrew/Brewfile` holds packages with no topic. Wrap casks in `if OS.mac?`. Git identity lives in an untracked `~/.gitconfig.local` included from `git/.gitconfig`; this repo is public, so keep personal details out.
 
 ## Style
 
-`.editorconfig`: LF, 4-space indent, trim trailing whitespace, final newline; tabs in `Makefile`.
+`.editorconfig`: LF, 4-space indent, trim trailing whitespace, final newline.
