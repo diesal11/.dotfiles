@@ -25,7 +25,10 @@ for file in ${${config_files:#*/path.zsh}:#*/completion.zsh}; do
     source $file
 done
 
-autoload -Uz compinit && compinit
+# -i: skip group/world-writable completion dirs (common with Homebrew on
+# Linux) instead of prompting, which aborts compinit with no terminal.
+# Run `compaudit | xargs chmod g-w,o-w` to fix them.
+autoload -Uz compinit && compinit -i
 autoload -Uz bashcompinit && bashcompinit
 
 for file in ${(M)config_files:#*/completion.zsh}; do

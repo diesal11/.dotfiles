@@ -73,7 +73,10 @@ rm -rf -- $TEST_HOME/.config/nvim
 install --only links nvim > /dev/null 2>&1
 
 # 4. Shell start. Plugins and most tools aren't installed in TEST_HOME, so
-# this also checks that missing ones are skipped quietly.
+# this also checks that missing ones are skipped quietly. A group-writable
+# completion dir (as Homebrew on Linux has) must not make compinit abort.
+mkdir -p $TEST_HOME/.local/share/zsh/site-functions
+chmod g+w $TEST_HOME/.local/share/zsh/site-functions
 err=$(HOME=$TEST_HOME zsh -i -c 'whence -w createmp3 > /dev/null || print -u2 "functions not autoloaded"' 2>&1 > /dev/null |
     grep -v "can't change option: zle")
 [[ -z $err ]] && pass "interactive shell starts with no errors" || fail "shell start printed:\n$err"
