@@ -1,24 +1,10 @@
-#!/bin/sh
-#
-# Homebrew
-#
-# This installs some of the common dependencies needed (or at least desired)
-# using Homebrew.
+# Installs Homebrew. ./install's brew phase sources this only when brew
+# isn't found, then bundles every topic's Brewfile itself.
 
-DOTFILES="${DOTFILES_DIR:=${PWD}}"
-
-# Check for Homebrew
-if [[ ! $(which brew) ]]; then
-  echo "Installing Homebrew."
-
-  # Install the correct homebrew for each OS type
-  if [[ $(uname) = "Darwin" ]]; then
-    bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-  elif [[ "$(expr substr $(uname -s) 1 5)" = "Linux" ]]; then
-    bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-  fi
+if plan; then
+    say homebrew "would install Homebrew"
+    return 0
 fi
 
-export PATH="/opt/homebrew/bin:$PATH"
-
-brew bundle install --file $DOTFILES/homebrew/Brewfile
+say homebrew "installing Homebrew"
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"

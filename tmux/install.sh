@@ -1,4 +1,3 @@
-if [[ ! -d "$HOME/.tmux/plugins/tpm" ]]; then
-    git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
-fi
-
+# Install the tmux plugin manager.
+[[ -d $HOME/.tmux/plugins/tpm ]] && return 0
+run git clone https://github.com/tmux-plugins/tpm $HOME/.tmux/plugins/tpm

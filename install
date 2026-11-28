@@ -18,7 +18,7 @@ case $OSTYPE in
 esac
 
 export DOTFILES_PLAN=0
-PHASES=(links)
+PHASES=(brew install links bootstrap)
 only=""
 topics=()
 
@@ -57,6 +57,90 @@ failures=0
 
 say()  { print -P -- "%F{blue}[$1]%f ${(j: :)@[2,-1]}" }
 warn() { print -P -- "%F{red}[$1]%f ${(j: :)@[2,-1]}" >&2; (( failures++ )) }
+
+# --- helpers for topic scripts -----------------------------------------------
+#
+# Topic scripts (install.sh, bootstrap.sh) are sourced by zsh in a subshell,
+# from inside their topic folder, with these available:
+#   $DOTFILES $DOTFILES_OS $DOTFILES_PLAN $TOPIC
+#   say <topic> <message...>
+#   run <command...>   runs the command, or prints it in plan mode
+#   plan               true in plan mode
+# A script that doesn't apply (wrong OS, already done) should `return 0`.
+# In plan mode a script must not change anything.
+
+plan() { (( DOTFILES_PLAN )) }
+
+run() {
+    if plan; then
+        say ${TOPIC:-install} "would run: ${(j: :)${(q-)@}}"
+    else
+        "$@"
+    fi
+}
+
+source_topic() {
+    local topic=$1 name=$2
+    [[ -f $DOTFILES/$topic/$name ]] || return 0
+    (
+        emulate -R zsh
+        TOPIC=$topic
+        cd $DOTFILES/$topic && source ./$name
+    ) || warn $topic "$name failed (exit $?)"
+}
+
+# --- brew phase --------------------------------------------------------------
+#
+# Installs Homebrew if missing (homebrew/install.sh), then installs every
+# selected topic's Brewfile in one `brew bundle` run.
+
+brew_env() {
+    local b
+    for b in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+        if [[ -x $b ]]; then
+            eval "$($b shellenv)"
+            return 0
+        fi
+    done
+    return 1
+}
+
+phase_brew() {
+    local files=($DOTFILES/${^topics}/Brewfile(N))
+
+    brew_env || source_topic homebrew install.sh
+    if ! brew_env; then
+        plan && say homebrew "would bundle ${#files} Brewfile(s)"
+        plan || warn homebrew "brew not found after install"
+        return
+    fi
+
+    (( $#files )) || return 0
+    if plan; then
+        say homebrew "checking ${#files} Brewfile(s)"
+        cat $files | HOMEBREW_NO_AUTO_UPDATE=1 brew bundle check --file=- --verbose --no-upgrade || true
+    else
+        cat $files | brew bundle install --file=- || warn homebrew "brew bundle failed"
+    fi
+}
+
+# --- install phase -----------------------------------------------------------
+
+phase_install() {
+    local topic
+    for topic in ${topics:#homebrew}; do
+        source_topic $topic install.sh
+    done
+}
+
+# --- bootstrap phase ---------------------------------------------------------
+
+phase_bootstrap() {
+    local topic
+    for topic in $topics; do
+        source_topic $topic bootstrap.sh
+    done
+}
 
 # --- links phase -------------------------------------------------------------
 #

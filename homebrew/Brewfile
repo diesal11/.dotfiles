@@ -38,6 +38,7 @@ brew "ffmpeg"
 brew "fzf" # Fuzzy finder for terminal
 brew "git"
 brew "git-delta" # Superior diffing tool, used for Git
+brew "git-lfs"
 brew "git-interactive-rebase-tool"
 brew "httpie"
 brew "htop"
