@@ -1,1 +1,1 @@
-export PATH="/Users/dyl/.local/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"

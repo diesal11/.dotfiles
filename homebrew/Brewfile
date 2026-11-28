@@ -9,7 +9,6 @@ cask "coconutbattery"
 cask "discord"
 cask "iina"
 cask "insomnia"
-# cask "iterm2"
 cask "maccy"
 cask "usr-sse2-rdm"
 cask "rectangle" # Window Manager

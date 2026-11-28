@@ -28,12 +28,15 @@ do
 done
 
 # bun completions
-[ -s "/Users/dyl/.bun/_bun" ] && source "/Users/dyl/.bun/_bun"
+[ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
 
 # opencode
-export PATH=/Users/dyl/.opencode/bin:$PATH
+export PATH=$HOME/.opencode/bin:$PATH
 
 # Added by LM Studio CLI (lms)
-export PATH="$PATH:/Users/dyl/.lmstudio/bin"
+export PATH="$PATH:$HOME/.lmstudio/bin"
 # End of LM Studio CLI section
 
+
+# sentry
+fpath=("$HOME/.local/share/zsh/site-functions" $fpath); if [[ -o interactive ]]; then if ! (( $+functions[compdef] )); then autoload -Uz compinit; compinit; fi; autoload -Uz _sentry; compdef _sentry sentry; fi

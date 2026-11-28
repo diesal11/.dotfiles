@@ -22,7 +22,7 @@ install-homebrew:
 	@./homebrew/install.sh
 
 install-swiftly:
-	@./tmux/install.sh
+	@./swiftly/install.sh
 
 install-tmux:
 	@./tmux/install.sh

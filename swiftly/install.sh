@@ -16,4 +16,4 @@ if [[ ! $(which swiftly) ]]; then
   fi
 
   echo "Generating Swiftly completion file"
-qfi
+fi

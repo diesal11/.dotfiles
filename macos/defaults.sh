@@ -239,14 +239,13 @@ defaults write com.apple.dock persistent-apps -array \
     "$(dock_item /System/Applications/Messages.app/)" \
     "$(dock_item /Applications/Slack.app/)" \
     "$(dock_item /Applications/Spotify.app/)" \
-    "$(dock_item /Applications/iTerm.app/)" \
     "$(dock_item /Applications/Visual\ Studio\ Code.app/)"
 
 # Add Applications, Downloads & Screenshots
 defaults write com.apple.dock persistent-others -array \
     "$(dock_item /Applications/)" \
-    "$(dock_item /Users/dyl/Downloads/)" \
-    "$(dock_item /Users/dyl/Pictures/Screenshots/)"
+    "$(dock_item $HOME/Downloads/)" \
+    "$(dock_item $HOME/Pictures/Screenshots/)"
 
 # Set menu bar clock to "EEE d MMM HH:mm:ss"
 # defaults write com.apple.menuextra.clock "DateFormat" -string "\"EEE d MMM HH:mm:ss\""
